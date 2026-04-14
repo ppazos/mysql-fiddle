@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MySQL Table Converter</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0d1117;
+      color: #c9d1d9;
+      min-height: 100vh;
+      padding: 28px 24px;
+    }
+
+    header {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    header h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: #f0f6fc;
+    }
+
+    header span {
+      font-size: 0.78rem;
+      color: #484f58;
+    }
+
+    .input-wrap {
+      position: relative;
+      margin-bottom: 6px;
+    }
+
+    textarea {
+      width: 100%;
+      height: 140px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      color: #8b949e;
+      font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+      font-size: 0.78rem;
+      line-height: 1.5;
+      padding: 12px 14px;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    textarea:focus { border-color: #388bfd; }
+    textarea::placeholder { color: #3d444d; }
+
+    #error {
+      min-height: 20px;
+      font-size: 0.8rem;
+      color: #f85149;
+      margin-bottom: 8px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+
+    button {
+      padding: 7px 16px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-size: 0.83rem;
+      font-weight: 500;
+      transition: opacity 0.15s, background 0.15s;
+    }
+
+    .btn-primary {
+      background: #238636;
+      border-color: #2ea043;
+      color: #fff;
+    }
+    .btn-primary:hover { background: #2ea043; }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: #30363d;
+      color: #8b949e;
+    }
+    .btn-ghost:hover { background: #21262d; color: #c9d1d9; }
+
+    #controls {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    #controls.visible { display: flex; }
+
+    .controls-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .search-wrap {
+      position: relative;
+    }
+
+    .search-wrap svg {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #484f58;
+      pointer-events: none;
+    }
+
+    #search {
+      padding: 6px 10px 6px 32px;
+      width: 260px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      color: #c9d1d9;
+      font-size: 0.83rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    #search:focus { border-color: #388bfd; }
+    #search::placeholder { color: #3d444d; }
+
+    .row-count {
+      font-size: 0.78rem;
+      color: #484f58;
+      margin-left: auto;
+    }
+
+    .col-toggle-label {
+      font-size: 0.72rem;
+      color: #484f58;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 2px;
+    }
+
+    .col-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .col-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px 3px 7px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      color: #8b949e;
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+
+    .col-pill:hover { border-color: #388bfd; color: #c9d1d9; }
+
+    .col-pill.active {
+      background: #0d2235;
+      border-color: #388bfd;
+      color: #79c0ff;
+    }
+
+    .col-pill input[type="checkbox"] { display: none; }
+
+    .col-pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #30363d;
+      flex-shrink: 0;
+      transition: background 0.15s;
+    }
+
+    .col-pill.active .col-pill-dot { background: #388bfd; }
+
+    .table-outer {
+      display: none;
+      overflow-x: auto;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    thead { background: #161b22; }
+
+    th {
+      padding: 9px 14px;
+      text-align: left;
+      font-weight: 600;
+      color: #58a6ff;
+      border-bottom: 1px solid #30363d;
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 7px 14px;
+      border-bottom: 1px solid #1c2128;
+      color: #c9d1d9;
+      font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:nth-child(even) td { background: #0d1117; }
+    tbody tr:hover td { background: #1c2d3f !important; }
+
+    .null-val { color: #484f58; font-style: italic; }
+    .empty-val { color: #3d444d; font-style: italic; }
+
+    .no-results {
+      text-align: center;
+      padding: 28px;
+      color: #484f58;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>MySQL Table Converter</h1>
+  <span>paste terminal output &rarr; interactive table</span>
+</header>
+
+<div class="input-wrap">
+  <textarea id="input" spellcheck="false" placeholder="+----------+---------+----------------------+
+| id       | name    | email                |
++----------+---------+----------------------+
+| 1        | Alice   | alice@example.com    |
+| 2        | Bob     | NULL                 |
++----------+---------+----------------------+"></textarea>
+</div>
+<div id="error"></div>
+
+<div class="btn-row">
+  <button class="btn-primary" onclick="convert()">Convert</button>
+  <button class="btn-ghost" onclick="resetAll()">Clear</button>
+</div>
+
+<div id="controls">
+  <div class="controls-top">
+    <div class="search-wrap">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input type="text" id="search" placeholder="Filter rows..." oninput="filterRows()">
+    </div>
+    <span class="row-count" id="rowCount"></span>
+  </div>
+  <div>
+    <div class="col-toggle-label">Columns</div>
+    <div class="col-toggles" id="colToggles"></div>
+  </div>
+</div>
+
+<div class="table-outer" id="tableOuter">
+  <table>
+    <thead id="thead"></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+
+<script>
+  let data = null;
+  let colVisible = [];
+
+  function parseMySQL(raw) {
+    const lines = raw.trim().split('\n');
+    const dataLines = lines
+      .map(l => l.trim())
+      .filter(l => l.startsWith('|'));
+
+    if (dataLines.length < 2) return null;
+
+    const splitRow = line =>
+      line.slice(1, -1).split('|').map(c => c.trim());
+
+    const headers = splitRow(dataLines[0]);
+    const rows    = dataLines.slice(1).map(splitRow);
+
+    if (headers.length === 0) return null;
+    return { headers, rows };
+  }
+
+  function convert() {
+    const raw = document.getElementById('input').value;
+    document.getElementById('error').textContent = '';
+
+    if (!raw.trim()) {
+      document.getElementById('error').textContent = 'Nothing to convert — paste MySQL output first.';
+      return;
+    }
+
+    const parsed = parseMySQL(raw);
+    if (!parsed) {
+      document.getElementById('error').textContent =
+        'Could not parse input. Make sure you paste the full MySQL table output (including the +---+ border lines).';
+      return;
+    }
+
+    data = parsed;
+    colVisible = data.headers.map(() => true);
+
+    buildToggles();
+    renderTable();
+
+    document.getElementById('controls').classList.add('visible');
+    document.getElementById('tableOuter').style.display = 'block';
+  }
+
+  function buildToggles() {
+    const container = document.getElementById('colToggles');
+    container.innerHTML = '';
+
+    data.headers.forEach((h, i) => {
+      const pill = document.createElement('label');
+      pill.className = 'col-pill active';
+      pill.title = `Toggle column "${h}"`;
+
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = true;
+
+      const dot = document.createElement('span');
+      dot.className = 'col-pill-dot';
+
+      pill.appendChild(cb);
+      pill.appendChild(dot);
+      pill.appendChild(document.createTextNode(h));
+      container.appendChild(pill);
+
+      cb.addEventListener('change', () => {
+        colVisible[i] = cb.checked;
+        pill.classList.toggle('active', cb.checked);
+        applyColVisibility();
+        filterRows();
+      });
+    });
+  }
+
+  function renderTable() {
+    const thead = document.getElementById('thead');
+    const tbody = document.getElementById('tbody');
+
+    const htr = document.createElement('tr');
+    data.headers.forEach((h, i) => {
+      const th = document.createElement('th');
+      th.textContent = h;
+      th.dataset.col = i;
+      htr.appendChild(th);
+    });
+    thead.innerHTML = '';
+    thead.appendChild(htr);
+
+    tbody.innerHTML = '';
+    data.rows.forEach(row => {
+      const tr = document.createElement('tr');
+      tr.dataset.values = JSON.stringify(row);
+
+      data.headers.forEach((_, i) => {
+        const td = document.createElement('td');
+        td.dataset.col = i;
+        const val = row[i] !== undefined ? row[i] : '';
+
+        if (val === 'NULL') {
+          td.innerHTML = '<span class="null-val">NULL</span>';
+        } else if (val === '') {
+          td.innerHTML = '<span class="empty-val">·</span>';
+        } else {
+          td.textContent = val;
+        }
+
+        tr.appendChild(td);
+      });
+
+      tbody.appendChild(tr);
+    });
+
+    applyColVisibility();
+    filterRows();
+  }
+
+  function applyColVisibility() {
+    if (!data) return;
+    const table = document.querySelector('#tableOuter table');
+    data.headers.forEach((_, i) => {
+      const cells = table.querySelectorAll(`[data-col="${i}"]`);
+      cells.forEach(c => { c.style.display = colVisible[i] ? '' : 'none'; });
+    });
+  }
+
+  function filterRows() {
+    if (!data) return;
+    const q = document.getElementById('search').value.toLowerCase();
+    const rows = document.getElementById('tbody').querySelectorAll('tr');
+    let shown = 0;
+
+    rows.forEach(tr => {
+      let match = true;
+      if (q) {
+        const vals = JSON.parse(tr.dataset.values || '[]');
+        match = vals.some(v => v.toLowerCase().includes(q));
+      }
+      tr.style.display = match ? '' : 'none';
+      if (match) shown++;
+    });
+
+    let noRes = document.getElementById('noResults');
+    if (shown === 0 && q) {
+      if (!noRes) {
+        noRes = document.createElement('tr');
+        noRes.id = 'noResults';
+        const td = document.createElement('td');
+        td.colSpan = data.headers.length;
+        td.className = 'no-results';
+        td.textContent = `No rows match "${q}"`;
+        noRes.appendChild(td);
+        document.getElementById('tbody').appendChild(noRes);
+      } else {
+        noRes.querySelector('td').textContent = `No rows match "${q}"`;
+        noRes.style.display = '';
+      }
+    } else if (noRes) {
+      noRes.style.display = 'none';
+    }
+
+    const total = data.rows.length;
+    document.getElementById('rowCount').textContent =
+      q ? `${shown} / ${total} rows` : `${total} row${total !== 1 ? 's' : ''}`;
+  }
+
+  function resetAll() {
+    data = null;
+    colVisible = [];
+    document.getElementById('input').value = '';
+    document.getElementById('error').textContent = '';
+    document.getElementById('search').value = '';
+    document.getElementById('controls').classList.remove('visible');
+    document.getElementById('tableOuter').style.display = 'none';
+    document.getElementById('thead').innerHTML = '';
+    document.getElementById('tbody').innerHTML = '';
+    document.getElementById('colToggles').innerHTML = '';
+    document.getElementById('rowCount').textContent = '';
+  }
+
+  document.getElementById('input').addEventListener('paste', () => {
+    setTimeout(convert, 30);
+  });
+</script>
+</body>
+</html>
